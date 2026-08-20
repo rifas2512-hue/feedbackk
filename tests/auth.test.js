@@ -5,8 +5,13 @@ const { User } = require('../src/models');
 
 describe('auth API', () => {
   beforeAll(async () => {
-    await sequelize.sync({ force: true });
+    await sequelize.sync();
   }, 30000);
+
+  afterAll(async () => {
+    await User.destroy({ where: { email: ['testuser@example.com', 'db-user@example.com'] } });
+    await sequelize.close();
+  });
 
   it('returns health status', async () => {
     const response = await request(app).get('/api/v1/health');

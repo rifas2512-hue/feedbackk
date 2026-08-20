@@ -1,3 +1,4 @@
 const User = require('./User');
+const Feedback = require('./Feedback');
 
-module.exports = { User };
+module.exports = { User, Feedback };

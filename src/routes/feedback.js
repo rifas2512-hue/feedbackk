@@ -1,43 +1,37 @@
 const express = require('express');
 const { protect } = require('../middleware/auth');
+const Feedback = require('../models/Feedback');
+const { analyzeSentiment } = require('../utils/sentiment');
 
 const router = express.Router();
 
-const feedback = [
-  {
-    id: 1,
-    studentName: 'Ava Smith',
-    course: 'Frontend Development',
-    rating: 5,
-    feedback: 'The course was very engaging and the live coding demos were practical.',
-    sentiment: 'Positive',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 2,
-    studentName: 'Leo Martin',
-    course: 'Backend APIs',
-    rating: 3,
-    feedback: 'I liked the content but would appreciate more examples for deployment troubleshooting.',
-    sentiment: 'Neutral',
-    createdAt: new Date().toISOString(),
-  },
-];
-
 router.get('/', protect, async (req, res) => {
-  res.json({ data: feedback });
+  const items = await Feedback.findAll({ order: [['createdAt', 'DESC']] });
+  res.json({ data: items });
 });
 
 router.get('/stats', protect, async (req, res) => {
-  const total = feedback.length;
-  const average = feedback.reduce((sum, item) => sum + item.rating, 0) / total;
+  const items = await Feedback.findAll({ attributes: ['rating', 'course', 'studentName', 'sentiment'] });
+  const total = items.length;
+  const average = total ? items.reduce((sum, item) => sum + item.rating, 0) / total : 0;
+  const sentimentCounts = items.reduce((counts, item) => {
+    const sentiment = item.sentiment || 'Neutral';
+    counts[sentiment] = (counts[sentiment] || 0) + 1;
+    return counts;
+  }, { Positive: 0, Neutral: 0, Negative: 0 });
+  const byCategory = items.reduce((categories, item) => {
+    categories[item.course] = (categories[item.course] || 0) + 1;
+    return categories;
+  }, {});
 
   res.json({
     data: {
       total,
       averageRating: average,
-      byStatus: { RESOLVED: total },
-      byCategory: { 'Frontend Development': 1, 'Backend APIs': 1 },
+      sentimentCounts,
+      analyzed: total,
+      byCategory,
+      activeStudents: new Set(items.map(item => item.studentName)).size,
     },
   });
 });
@@ -45,23 +39,32 @@ router.get('/stats', protect, async (req, res) => {
 router.post('/', protect, async (req, res) => {
   const { studentName, course, rating, feedback: text } = req.body || {};
 
-  if (!studentName || !course || !text) {
+  if (!studentName || !course || !text || !Number.isInteger(Number(rating)) || Number(rating) < 1 || Number(rating) > 5) {
     return res.status(400).json({ message: 'studentName, course, and feedback are required' });
   }
 
-  const item = {
-    id: Date.now(),
+  const analysis = analyzeSentiment(text, rating);
+  const item = await Feedback.create({
     studentName,
     course,
-    rating: Number(rating) || 5,
+    rating: Number(rating),
     feedback: text,
-    sentiment: Number(rating) >= 4 ? 'Positive' : 'Neutral',
-    createdAt: new Date().toISOString(),
-  };
-
-  feedback.unshift(item);
+    ...analysis,
+  });
 
   return res.status(201).json({ data: item });
+});
+
+router.get('/:id', protect, async (req, res) => {
+  const item = await Feedback.findByPk(req.params.id);
+  if (!item) return res.status(404).json({ message: 'Feedback not found' });
+  return res.json({ data: item });
+});
+
+router.delete('/:id', protect, async (req, res) => {
+  const deleted = await Feedback.destroy({ where: { id: req.params.id } });
+  if (!deleted) return res.status(404).json({ message: 'Feedback not found' });
+  return res.json({ message: 'Feedback deleted successfully' });
 });
 
 module.exports = router;

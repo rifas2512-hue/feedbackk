@@ -1,5 +1,4 @@
 const express = require('express');
-const cors = require('cors');
 const dotenv = require('dotenv');
 const bcrypt = require('bcryptjs');
 const { sequelize } = require('./config/database');
@@ -82,7 +81,7 @@ const ensureDemoUser = async () => {
 
       try {
         bcryptMatches = await existingUser.comparePassword(demoUser.password);
-      } catch (error) {
+      } catch {
         bcryptMatches = false;
       }
 

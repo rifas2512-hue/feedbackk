@@ -1,5 +1,4 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
 const { signToken, verifyToken } = require('../utils/token');
 const { protect } = require('../middleware/auth');
 const User = require('../models/User');
@@ -41,7 +40,7 @@ router.post('/register', async (req, res) => {
     name: String(name).trim(),
     email: normalizedEmail,
     password,
-    role: 'user',
+    role: 'student',
   });
 
   const tokens = await createTokenPair(user);
@@ -104,7 +103,7 @@ router.post('/refresh-token', async (req, res) => {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     });
-  } catch (error) {
+  } catch {
     return res.status(401).json({ message: 'Refresh token expired or invalid' });
   }
 });
