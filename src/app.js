@@ -17,12 +17,16 @@ const allowedOrigins = [
   'http://127.0.0.1:5173',
   'http://127.0.0.1:5174',
   'http://localhost:3000',
+  'https://feedfront-virid.vercel.app',
+  ...(process.env.FRONTEND_URL || '').split(',').map(origin => origin.trim()).filter(Boolean),
 ];
+
+const isAllowedOrigin = origin => allowedOrigins.includes(origin) || /^https:\/\/feedfront-[a-z0-9-]+\.vercel\.app$/i.test(origin);
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
 
-  if (origin && allowedOrigins.includes(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
@@ -51,6 +55,8 @@ app.get('/api/v1', (req, res) => {
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/feedback', feedbackRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/feedback', feedbackRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Not found' });
